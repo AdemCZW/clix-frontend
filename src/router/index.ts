@@ -46,6 +46,11 @@ const router = createRouter({
                     component: lazyLoad(() => import('../views/Account/Permissions.vue'))
                 },
                 {
+                    path: 'merchant-invites',
+                    name: 'MerchantInvites',
+                    component: lazyLoad(() => import('../views/Invites/MerchantInvite.vue'))
+                },
+                {
                     path: 'all-participants',
                     name: 'AllParticipants',
                     component: lazyLoad(() => import('../views/AllParticipants/List.vue'))

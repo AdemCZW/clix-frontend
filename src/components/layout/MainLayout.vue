@@ -90,6 +90,7 @@ const mainMenuItems = computed(() => [
   { id: 2, name: "總人員名單", icon: icons.users, path: "/admin/all-participants" },
   { id: 3, name: "活動列表", icon: icons.calendar, path: "/admin/events" },
   ...(userStore.isSuperAdmin ? [{ id: 4, name: "帳戶權限", icon: icons.lock, path: "/admin/account" }] : []),
+  ...(userStore.isSuperAdmin ? [{ id: 5, name: "商家邀請", icon: icons.mail, path: "/admin/merchant-invites" }] : []),
 ]);
 
 const eventMenuItems = [
