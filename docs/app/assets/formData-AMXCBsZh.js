@@ -1,0 +1,1 @@
+function e(e){let t=new FormData;return Object.entries(e).forEach(([e,n])=>{n!=null&&(n instanceof File?t.append(e,n):typeof n==`boolean`?t.append(e,n?`true`:`false`):t.append(e,String(n)))}),t}export{e as t};

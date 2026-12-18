@@ -30,15 +30,68 @@ const previewSubject = ref("");
 const checkResult = ref<{ will_send: number; skipped: Skip[]; remaining_today: number; over_limit: boolean } | null>(null);
 const lastResult = ref<{ sent: number; failed: Skip[]; skipped: Skip[] } | null>(null);
 
-const form = reactive({
-  senderName: "clix",
-  subject: "邀請{company}使用 clix 活動報名與報到系統",
-  content:
-    "{name} 您好：\n\n我們是 clix，提供活動線上報名、QR Code 報到、名牌列印與座位安排的一站式服務。\n" +
-    "想邀請{company}免費試用，讓下一場活動的報名與報到更輕鬆。\n\n" +
-    "如果有興趣，歡迎點下方按鈕留下聯絡方式，或直接回覆這封信，我們會盡快與您聯繫。\n\nclix 團隊 敬上",
-  recipientsText: "",
-});
+type Preset = {
+  label: string; senderName: string; subject: string; content: string;
+  ctaUrl: string; ctaLabel: string; footerText: string;
+};
+
+/** 範本：選了就把寄件人、主旨、內容、按鈕、底部說明一起換掉（之後都還能再改） */
+const PRESETS: Record<"clix" | "tagalong", Preset> = {
+  clix: {
+    label: "clix 活動系統",
+    senderName: "clix",
+    subject: "邀請{company}認識 clix：報名、報到、識別證一次搞定",
+    content:
+      "{name} 您好：\n\n冒昧來信，我們是 clix，專門協助主辦單位處理活動的報名與現場報到。\n\n" +
+      "辦活動時，最花人力的往往是這幾件事：整理報名名單、寄送通知、現場對名單報到、手寫或預先印好名牌。clix 把這些流程串在一起：\n\n" +
+      "・報名頁快速建置：票種、自訂欄位、FAQ 拖拉即成，發布就有專屬報名連結\n" +
+      "・電子票券自動寄送：報名成功即寄出含 QR Code 的票券\n" +
+      "・現場 QR 秒級報到：工作人員用手機一掃即完成，重複報到自動判斷\n" +
+      "・識別證即時列印：報到同時送印到現場列印站台\n" +
+      "・即時數據：報名數、報到率一目瞭然，名單可一鍵匯出\n\n" +
+      "如果{company}近期有活動規劃，很樂意先了解您的需求，再給您具體的建議，不推銷用不到的功能。\n\nclix 團隊 敬上",
+    ctaUrl: "https://clix.com.tw/?src=invite#contact",
+    ctaLabel: "我有興趣，留下聯絡方式",
+    footerText: "您收到這封信，是因為我們想邀請貴單位使用 clix 活動報名與報到服務。",
+  },
+  tagalong: {
+    label: "Tagalong 合作店家",
+    senderName: "Tagalong",
+    subject: "邀請{company}加入 Tagalong 合作店家",
+    content:
+      "{name} 您好：\n\n冒昧來信，我們正在推出 Tagalong，一個在台北揪團、交朋友的 App。\n\n" +
+      "使用者可以發起或加入小型活動，例如下班慢跑、桌遊、咖啡聊天、看展、爬山，也有一對一的約會模式。每場活動都需要一個好地點，而像{company}這樣的店家，正是大家想去的地方。\n\n" +
+      "我們想邀請{company}成為合作店家，一起把人帶進店裡：\n" +
+      "・發起活動時，可以直接選{company}當作地點\n" +
+      "・可提供 Tagalong 使用者專屬優惠，吸引揪團來店\n" +
+      "・平日離峰時段，也能透過小團活動帶來穩定客人\n\n" +
+      "目前正在募集第一批合作店家，合作方式可以依店家的狀況調整。如果{company}有興趣，很樂意先聽聽您的想法。\n\nTagalong 團隊 敬上",
+    ctaUrl: "https://tagalong-tw.pages.dev/",
+    ctaLabel: "看看 Tagalong",
+    footerText: "您收到這封信，是因為我們想邀請貴店成為 Tagalong 合作店家。",
+  },
+};
+
+const presetKey = ref<"clix" | "tagalong">("clix");
+const form = reactive({ ...PRESETS.clix, recipientsText: "" });
+
+const applyPreset = async () => {
+  const next = PRESETS[presetKey.value];
+  const changed = (["senderName", "subject", "content", "ctaUrl", "ctaLabel", "footerText"] as const)
+    .some((k) => form[k] !== PRESETS[presetKey.value === "clix" ? "tagalong" : "clix"][k] && form[k] !== next[k]);
+  if (changed && !(await confirm({
+    title: "換成這個範本？",
+    message: "寄件人、主旨、內容、按鈕和底部說明會換成範本內容，你改過的文字會被蓋掉。收件名單不受影響。",
+    confirmText: "換範本",
+    danger: false,
+  }))) {
+    presetKey.value = presetKey.value === "clix" ? "tagalong" : "clix";
+    return;
+  }
+  Object.assign(form, { ...next, recipientsText: form.recipientsText });
+  previewHtml.value = "";
+  previewSubject.value = "";
+};
 
 /** 一行一位：信箱, 聯絡人, 商家名稱（逗號或 Tab 分隔，可直接從 Excel 貼上） */
 const recipients = computed<Recipient[]>(() =>
@@ -53,6 +106,9 @@ const message = () => ({
   subject: form.subject.trim(),
   content: form.content.trim(),
   sender_name: form.senderName.trim(),
+  cta_url: form.ctaUrl.trim(),
+  cta_label: form.ctaLabel.trim(),
+  footer_text: form.footerText.trim(),
 });
 
 const readError = async (res: Response, fallback: string) => {
@@ -195,6 +251,11 @@ onMounted(async () => {
       <div class="grid">
         <section class="card">
           <h2>信件內容</h2>
+          <label>範本
+            <select v-model="presetKey" @change="applyPreset">
+              <option v-for="(p, k) in PRESETS" :key="k" :value="k">{{ p.label }}</option>
+            </select>
+          </label>
           <label>寄件人名稱<input v-model="form.senderName" maxlength="40" placeholder="clix" /></label>
           <label>主旨<input v-model="form.subject" maxlength="150" /></label>
           <label>
@@ -203,8 +264,13 @@ onMounted(async () => {
           </label>
           <p class="hint">
             可用 <code>{name}</code>（聯絡人，沒填會用商家名稱）、<code>{company}</code>（商家名稱）。
-            信末會自動加上「我有興趣」按鈕（連到官網洽詢表單）和退訂連結。
           </p>
+          <div class="row2">
+            <label>按鈕文字<input v-model="form.ctaLabel" maxlength="30" placeholder="我有興趣，留下聯絡方式" /></label>
+            <label>按鈕連結<input v-model="form.ctaUrl" maxlength="300" placeholder="https://…（留空就不放按鈕）" /></label>
+          </div>
+          <label>信件底部說明<input v-model="form.footerText" maxlength="200" placeholder="您收到這封信，是因為…" /></label>
+          <p class="hint">信末一定會附上「點這裡退訂」連結；商家按「回覆」會寄到 {{ info?.reply_to || "業務信箱" }}。</p>
 
           <h2 class="mt">收件名單</h2>
           <textarea
@@ -289,13 +355,15 @@ h2 { margin: 0 0 12px; font-size: 16px; }
 h2 small { font-weight: 400; color: var(--text-muted); font-size: 12px; }
 .mt { margin-top: 20px; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
-input, textarea {
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+@media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
+input, textarea, select {
   font: inherit; font-size: 14px; color: var(--text-main); background: var(--bg-primary);
   border: 1px solid var(--border-color); border-radius: 9px; padding: 9px 11px; width: 100%; box-sizing: border-box;
 }
 textarea { resize: vertical; line-height: 1.6; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
-input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
 .hint { font-size: 12px; color: var(--text-muted); margin: 6px 0 0; line-height: 1.6; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .btn { padding: 9px 16px; border-radius: 9px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-main); cursor: pointer; font-size: 14px; }

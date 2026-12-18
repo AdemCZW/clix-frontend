@@ -1,0 +1,1 @@
+import{B as e,M as t,O as n}from"./vendor-quill-CELR8ETp.js";import{t as r}from"./events-CnzrEzmq.js";n();function i(n,i={}){let a=r(),o=async e=>{e?await n(e):await i.onNoEvent?.()},s=()=>o(a.currentEvent?.id);return i.immediate!==!1&&t(()=>{s()}),e(()=>a.currentEvent?.id,(e,t)=>{e!==t&&o(e)}),{loadCurrentEvent:s}}export{i as t};
